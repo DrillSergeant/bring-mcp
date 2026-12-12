@@ -91,14 +91,9 @@ DirectoryIndex disabled
 Die Sicherheits-Header der Beispiel-Datei stehen lassen. Liste der IP-Bereiche wie
 in [`deploy/apache/bring-mcp.conf`](../deploy/apache/bring-mcp.conf) halten.
 
-**Offen, beim Einrichten prüfen:**
-
-- Erlaubt Opsone `Require` in `.htaccess` (`AllowOverride AuthConfig`) und `<If>`?
-  Bei einem `500` mit "not allowed here" im Error-Log: Opsone-Support fragen, ob der
-  Filter in der vhost-Konfiguration gesetzt werden kann. Ohne Filter bleibt der
-  Schutz durch OAuth-Token und Passwort-Sperre; dann hier festhalten.
-- Sieht Apache die echte Client-IP (kein vorgeschalteter Proxy)? Sonst greift
-  `Require ip` nie.
+Geprüft 2026-12-12: Opsone erlaubt `Require` und `<If>` in `.htaccess`; Apache sieht
+die echte Client-IP (Anfragen von aussen auf `/mcp` ergeben `403`, andere Pfade
+gehen an den Container).
 
 Prüfen von aussen (eigener Rechner, nicht aus den Anthropic-Bereichen):
 
@@ -260,6 +255,9 @@ SecRuleEngine DetectionOnly
 waf-apply               # nach jeder Änderung, Ausgabe lesen
 ```
 
+`waf-apply` ist ein zsh-Alias für `sudo /usr/local/vzscripts/waf-apply`; in `sh`
+(z.B. `ssh host 'befehl'`) diesen Pfad direkt aufrufen.
+
 Dann alle Werkzeuge mit der Claude-App testen (Schritt 10) und Treffer auswerten:
 
 ```sh
@@ -303,6 +301,8 @@ Das Skript setzt keine `--log-opt` (Optionen hängen vom Treiber ab). Einmalig p
 docker info -f '{{.LoggingDriver}}'
 cat ~/.config/docker/daemon.json 2>/dev/null   # log-opts von rootless Docker
 ```
+
+Geprüft 2026-12-12: `syslog`, also nichts zu tun.
 
 - `local`: rotiert selbst (Standard 5 × 20 MB). Nichts zu tun.
 - `journald`/`syslog`: Rotation durch das System. Nichts zu tun.

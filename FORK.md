@@ -44,4 +44,8 @@ Upstream-Änderungen: `git fetch upstream && git merge upstream/main`.
 - [x] PR [#1](https://github.com/DrillSergeant/bring-mcp/pull/1) gemergt (Merge-Commit),
       erstes Release grün, `ghcr.io/drillsergeant/bring-mcp:deploy` ohne Anmeldung
       abrufbar (geprüft 2026-12-12)
-- [ ] 👉 Opsone einrichten nach `docs/betrieb-opsone.md`, Connector in claude.ai, Test auf dem Handy
+- [x] Opsone (2026-12-12): Docker-Website, `.htaccess` mit IP-Filter (geprüft:
+      `/mcp` von aussen 403), WAF `DetectionOnly`, `~/bring/` mit Skript von `b8097f6`,
+      `env`, erster Lauf ok, Cron alle 5 min; Log-Treiber `syslog`
+- [ ] 👉 TLS-Zertifikat abwarten, Connector in claude.ai, `FORWARDED_ALLOW_IPS` (Schritt 7,
+      Kandidat `172.16.0.1`), WAF-Treffer auswerten und scharf schalten, Test auf dem Handy
