@@ -34,6 +34,8 @@ Upstream-Änderungen: `git fetch upstream && git merge upstream/main`.
       `Require`/`<If>` in `.htaccess` erlaubt?, Adresse für `FORWARDED_ALLOW_IPS`,
       Log-Treiber, WAF-Ausnahmen → Ergebnisse in der Anleitung nachtragen
 - [x] AGENTS.md: Abschnitt zum Fork (oben, Upstream-Abschnitte unverändert)
-- [ ] 👉 Repo-Einstellungen Fork: Actions, Issues, Dependabot-Alerts einschalten
+- [x] Repo-Einstellungen Fork (2026-12-12): Issues, Dependabot alerts und security
+      updates ein; Actions per API ein, Token nur lesend
+- [ ] 👉 Peter: im Tab Actions des Forks Workflows freigeben (Fork-Hinweis, nur per Web)
 - [ ] Push, PR im Fork, erstes Release, Package auf public
 - [ ] Opsone einrichten, Connector in claude.ai, Test auf dem Handy
