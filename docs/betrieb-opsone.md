@@ -214,8 +214,11 @@ MCP-Anfragen blocken.
    rechts an, uvicorn nimmt den rechtesten nicht vertrauten Eintrag (beim Gateway
    geprüft: Apache setzt eine Stufe, 2026-12-04).
 
-Nie `*`: dann nimmt uvicorn den linkesten Eintrag, den der Client selbst setzt. Das
-Ergebnis (Adresse, Datum) hier festhalten.
+Nie `*`: dann nimmt uvicorn den linkesten Eintrag, den der Client selbst setzt.
+
+Ergebnis 2026-12-12: Apache kommt von `172.16.0.1` (Gateway des Docker-Netzes),
+also `FORWARDED_ALLOW_IPS=172.16.0.1`. Danach loggt der Server die echte IP, auch mit
+gefälschtem `X-Forwarded-For` (geprüft).
 
 ## 8. Cron
 
