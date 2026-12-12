@@ -26,12 +26,14 @@ Upstream-Änderungen: `git fetch upstream && git merge upstream/main`.
       no-new-privileges, `LISTEN_HOST`/`PORT`/`ALLOW_NON_LOOPBACK_LISTEN` fest gesetzt),
       `deploy.conf.example` (`~/bring/deploy.conf`), `test-deploy.sh`, `test-image.sh`;
       beide Tests lokal grün (Docker Desktop via `docker:cli`), shellcheck sauber
-- [ ] 👉 `docs/betrieb-opsone.md`: Website, DNS, `.htaccess` mit IP-Filter für `/mcp`
+- [x] `docs/betrieb-opsone.md`: Website, DNS, `.htaccess` mit IP-Filter für `/mcp`
       (`<If>` + `Require ip`, prüfen ob Opsone das erlaubt), env-Datei,
       `FORWARDED_ALLOW_IPS` auf dem Server ermitteln (rootless Docker), WAF erst
       `DetectionOnly`, Cron; Log-Rotation: `docker info -f '{{.LoggingDriver}}'` prüfen
-      (Skript setzt keine `--log-opt`, da treiberabhängig)
-- [ ] AGENTS.md: Abschnitt zum Fork
+      (Skript setzt keine `--log-opt`, da treiberabhängig). Beim Einrichten offen:
+      `Require`/`<If>` in `.htaccess` erlaubt?, Adresse für `FORWARDED_ALLOW_IPS`,
+      Log-Treiber, WAF-Ausnahmen → Ergebnisse in der Anleitung nachtragen
+- [ ] 👉 AGENTS.md: Abschnitt zum Fork
 - [ ] Repo-Einstellungen Fork: Actions, Issues, Dependabot-Alerts einschalten
 - [ ] Push, PR im Fork, erstes Release, Package auf public
 - [ ] Opsone einrichten, Connector in claude.ai, Test auf dem Handy
