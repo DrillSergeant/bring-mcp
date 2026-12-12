@@ -1,64 +1,159 @@
-# Push a tag vX.Y.Z (matching the version in pyproject.toml) to publish the
-# package on PyPI, then the server on the MCP Registry (registry.modelcontextprotocol.io).
-# PyPI uses trusted publishing (no token): add this workflow as a trusted
-# publisher on pypi.org, environment "pypi". The registry uses GitHub OIDC.
-name: Release
+# Runs on every push to main: the same checks as ci.yml, then (in a job that
+# depends on them) publishes the image. Replaces upstream's PyPI and MCP
+# Registry release: this fork publishes only a container image.
+# `publish` is the only job with `packages: write`. It builds the image once,
+# scans exactly that image with Grype and only then pushes it as
+# ghcr.io/<owner>/bring-mcp:sha-<commit>; an existing tag is never
+# overwritten. It then moves the pointer tag `deploy` (the only movable tag;
+# there is no `latest`) to exactly the pushed digest, without a new build. A
+# failed run leaves `deploy` untouched. A running release is never cancelled;
+# GitHub keeps at most one newer run pending (older pending runs are
+# superseded by the newest push to main).
+name: release
 
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
 
-permissions:
-  contents: read
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
-  pypi:
-    runs-on: ubuntu-latest
-    environment: pypi
+  checks:
     permissions:
-      id-token: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.13"
-      - name: Check the tag matches the package version
-        run: |
-          version=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
-          test "v$version" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME != pyproject version $version"; exit 1; }
-      - run: pip install -e ".[dev]" build
-      - run: ruff check .
-      - run: pytest -q
-      - run: python -m build
-      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+      contents: read
+    uses: ./.github/workflows/checks.yml
 
-  mcp-registry:
-    needs: pypi
+  publish:
+    name: build, scan, push image
+    needs: checks
+    # Defensive: the trigger already limits this workflow to main.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
-      id-token: write
-    env:
-      MCP_PUBLISHER_VERSION: v1.8.9
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.vars.outputs.image }}
+      digest: ${{ steps.push.outputs.digest }}
+      ref: ${{ steps.push.outputs.ref }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
-      - name: Download and verify mcp-publisher
+        with:
+          persist-credentials: false
+      - name: Set image name and tag
+        id: vars
+        env:
+          OWNER: ${{ github.repository_owner }}
+          SHA: ${{ github.sha }}
         run: |
-          set -euo pipefail
-          archive="mcp-publisher_linux_amd64.tar.gz"
-          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
-          curl --fail --location --silent --show-error --output "$archive" "$base_url/$archive"
-          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
-          cosign verify-blob \
-            --bundle "$archive.sigstore.json" \
-            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
-            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
-            "$archive"
-          tar xzf "$archive" mcp-publisher
-      - name: Set the version in server.json
+          case "$SHA" in
+            *[!0-9a-f]* | "") echo "::error::unexpected commit sha: $SHA"; exit 1 ;;
+          esac
+          if [ "${#SHA}" -ne 40 ]; then
+            echo "::error::commit sha is not 40 characters: $SHA"
+            exit 1
+          fi
+          owner="$(printf '%s' "$OWNER" | tr '[:upper:]' '[:lower:]')"
+          {
+            echo "image=ghcr.io/$owner/bring-mcp"
+            echo "tag=sha-$SHA"
+          } >>"$GITHUB_OUTPUT"
+      - name: Build image (once)
+        env:
+          COMMIT: ${{ github.sha }}
+          SOURCE: ${{ github.server_url }}/${{ github.repository }}
         run: |
-          version="${GITHUB_REF_NAME#v}"
-          jq --arg v "$version" '.version = $v | .packages[].version = $v' server.json > server.tmp
-          mv server.tmp server.json
-      - run: ./mcp-publisher login github-oidc
-      - run: ./mcp-publisher publish
+          docker build --pull=false \
+            --build-arg REVISION="$COMMIT" \
+            --build-arg SOURCE="$SOURCE" \
+            -t bring-mcp:release .
+      # only-fixed: the Debian base image always carries high findings without a
+      # fix (unfixed or won't fix); the gate fails only on findings a rebuild with a
+      # newer base digest or a dependency bump can remove (FORK.md, 2026-12-12).
+      - name: Grype (OS and Python packages, high and above, fixable)
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: bring-mcp:release
+          severity-cutoff: high
+          only-fixed: true
+          fail-build: true
+          output-format: table
+      - name: Log in to ghcr.io
+        env:
+          ACTOR: ${{ github.actor }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+      - name: Refuse to overwrite an existing tag
+        env:
+          IMAGE: ${{ steps.vars.outputs.image }}
+          TAG: ${{ steps.vars.outputs.tag }}
+        run: |
+          if out="$(docker buildx imagetools inspect "$IMAGE:$TAG" 2>&1)"; then
+            echo "::error::$IMAGE:$TAG already exists; refusing to push"
+            exit 1
+          fi
+          # Only a clear "does not exist" answer allows the push; any other
+          # error (network, auth, registry) aborts.
+          if printf '%s' "$out" | grep -qiE 'not found|manifest unknown|name unknown'; then
+            echo "$IMAGE:$TAG does not exist yet"
+          else
+            echo "::error::could not check whether $IMAGE:$TAG exists"
+            printf '%s\n' "$out"
+            exit 1
+          fi
+      - name: Push the scanned image
+        id: push
+        env:
+          IMAGE: ${{ steps.vars.outputs.image }}
+          TAG: ${{ steps.vars.outputs.tag }}
+        run: |
+          docker tag bring-mcp:release "$IMAGE:$TAG"
+          docker push "$IMAGE:$TAG"
+          digest="$(docker buildx imagetools inspect "$IMAGE:$TAG" --format '{{.Manifest.Digest}}')"
+          case "$digest" in
+            sha256:*) ;;
+            *) echo "::error::could not read digest of $IMAGE:$TAG: $digest"; exit 1 ;;
+          esac
+          echo "Pushed $IMAGE:$TAG"
+          echo "Digest: $IMAGE@$digest"
+          {
+            echo "digest=$digest"
+            echo "ref=$IMAGE@$digest"
+          } >>"$GITHUB_OUTPUT"
+          {
+            echo "### Published image"
+            echo ""
+            echo "- Tag: \`$IMAGE:$TAG\`"
+            echo "- Digest: \`$IMAGE@$digest\`"
+          } >>"$GITHUB_STEP_SUMMARY"
+      - name: Point the deploy tag at the pushed digest
+        env:
+          IMAGE: ${{ steps.vars.outputs.image }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+          REF: ${{ steps.push.outputs.ref }}
+        run: |
+          case "$DIGEST" in
+            sha256:*) ;;
+            *) echo "::error::no pushed digest: $DIGEST"; exit 1 ;;
+          esac
+          if [ "$REF" != "$IMAGE@$DIGEST" ]; then
+            echo "::error::unexpected pushed ref: $REF"
+            exit 1
+          fi
+          # Registry-side retag of the exact pushed manifest; no new build.
+          docker buildx imagetools create --tag "$IMAGE:deploy" "$REF"
+          deployed="$(docker buildx imagetools inspect "$IMAGE:deploy" --format '{{.Manifest.Digest}}')"
+          echo "Pushed digest: $DIGEST"
+          echo "deploy digest: $deployed"
+          if [ "$deployed" != "$DIGEST" ]; then
+            echo "::error::$IMAGE:deploy points to $deployed, expected $DIGEST"
+            exit 1
+          fi
+          echo "- Deploy: \`$IMAGE:deploy\` -> \`$DIGEST\`" >>"$GITHUB_STEP_SUMMARY"
+      - name: Log out of ghcr.io
+        if: always()
+        run: docker logout ghcr.io

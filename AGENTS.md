@@ -4,6 +4,49 @@ Notes for coding agents (and humans) working on this repository. The README cove
 what the project does and how to set it up; this file covers what to keep in mind
 when changing it.
 
+## This fork (DrillSergeant/bring-mcp)
+
+Fork of [vdeabreu/bring-mcp](https://github.com/vdeabreu/bring-mcp), run for one
+user as a claude.ai connector on an Opsone managed server (rootless Docker), after
+the Secondbrain Gateway's pattern. Decisions and progress: `FORK.md`; server guide
+(German): `docs/betrieb-opsone.md`. The sections below come from upstream; where
+they disagree with this one, this one wins for the fork.
+
+- **Pull requests go to the fork only**: `gh pr create --repo DrillSergeant/bring-mcp`,
+  never against upstream. Upstream changes: `git fetch upstream && git merge
+  upstream/main`; keep fork changes in separate files where possible so merges stay
+  small.
+- **Dependencies are locked in `uv.lock`** (versions and hashes). Commands:
+  `uv sync --frozen --extra dev`, `uv run --frozen pytest -q`,
+  `uv run --frozen ruff check .`, `shellcheck deploy/*.sh scripts/*.sh`. After
+  changing `pyproject.toml` run `uv lock`. The Dockerfile installs with
+  `uv sync --frozen`, never resolves at build time. Dependabot uses the `uv`
+  ecosystem.
+- **No PyPI or MCP Registry release.** The upstream "Releasing" section does not
+  apply. `release.yml` runs on every push to `main`: checks, build once, Grype scan,
+  push `ghcr.io/drillsergeant/bring-mcp:sha-<commit>` (never overwritten), then move
+  `deploy` to that digest. `deploy` is the only movable tag; no `latest`, no version
+  tags. `server.json` and the `mcp-name:` comment are upstream's and stay untouched.
+- **Workflows**: `checks.yml` (reusable: ruff, pytest, shellcheck, image build,
+  Grype, `deploy/test-image.sh`, `deploy/test-deploy.sh`), `ci.yml` (pull requests),
+  `security.yml` (daily scan of the `deploy` image, reported as an issue with label
+  `security-scan` by `scripts/report-security-scan.sh`). Actions pinned by SHA.
+- **Deployment is pull-based.** `deploy/bring-deploy.sh` runs from cron on the
+  server: pull `deploy` (or the tag in `pin`), `python -m bring_mcp.check_config`,
+  start by digest, wait for `/health`, roll back on failure. GitHub has no access to
+  the server. The script fixes `LISTEN_HOST=0.0.0.0`, `PORT=8765`,
+  `ALLOW_NON_LOOPBACK_LISTEN=true` and runs the container `--read-only`,
+  `--cap-drop ALL`, `no-new-privileges`, port on `127.0.0.1` only. Its output must
+  never contain values from the env file (secrets). Changing it: keep it POSIX sh,
+  shellcheck-clean, and extend `deploy/test-deploy.sh`.
+- **`check_config` never prints secrets**: only variable names and the non-secret
+  `PUBLIC_URL`/`LISTEN_HOST`. A new required variable must make it fail (it imports
+  `server.py`, so validation at import time is enough) and needs a test.
+- **The image holds no secrets or operator values**; `deploy/test-image.sh` checks
+  this. Don't bake configuration into it.
+- Placeholders in docs: `bring.example.ch` / `bring.example.com`, `<owner>`; no real
+  domain, IP, port or account.
+
 ## Layout
 
 - `src/bring_mcp/tools.py`: every tool and prompt, plus `INSTRUCTIONS`. `register()`

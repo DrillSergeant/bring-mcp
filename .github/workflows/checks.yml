@@ -1,0 +1,181 @@
+# Shared checks for ci.yml (every pull request), release.yml (every push to
+# main) and security.yml (daily on main).
+# Without `image-tag` the image job builds the image locally, tests it
+# (deploy/test-image.sh, deploy/test-deploy.sh) and scans it (ci.yml,
+# release.yml). With `image-tag` (security.yml) it builds nothing: it resolves
+# the published image ghcr.io/<owner>/bring-mcp:<tag> to its digest, names tag
+# and digest in the run and scans exactly that digest. A missing image fails
+# the step `resolve-image`.
+# Callers grant at most `contents: read`; this workflow uses no secrets. The
+# published package is public, so no registry login is needed.
+name: checks
+
+on:
+  workflow_call:
+    inputs:
+      simulate:
+        description: Force a failing step to test reporting (security.yml only)
+        type: string
+        default: ""
+      image-tag:
+        description: Scan the published image with this tag instead of a local build (security.yml only)
+        type: string
+        default: ""
+    outputs:
+      failed-python:
+        description: Ids of failed steps in the python job
+        value: ${{ jobs.python.outputs.failed }}
+      failed-image:
+        description: Ids of failed steps in the image job
+        value: ${{ jobs.image.outputs.failed }}
+      image-ref:
+        description: Scanned published image as tag and digest (empty for a local build)
+        value: ${{ jobs.image.outputs.ref }}
+
+permissions: {}
+
+jobs:
+  python:
+    name: ruff, pytest, shellcheck
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      failed: ${{ steps.summary.outputs.failed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Simulate finding
+        id: simulated-finding
+        if: inputs.simulate == 'finding'
+        run: |
+          echo "::error::simulated finding (workflow input simulate=finding)"
+          exit 1
+      - name: Simulate failure without finding
+        id: simulated-build-failure
+        if: inputs.simulate == 'build-failure'
+        run: |
+          echo "::error::simulated build failure (workflow input simulate=build-failure)"
+          exit 1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        id: setup-uv
+        with:
+          # Same uv as the Dockerfile's uv stage.
+          version: "0.13.15"
+          enable-cache: false
+      - name: Install from uv.lock
+        id: sync
+        # Python version from requires-python; dependencies only from uv.lock.
+        run: uv sync --frozen --extra dev
+      - name: ruff
+        id: ruff
+        run: uv run --frozen ruff check .
+      - name: pytest
+        id: pytest
+        run: uv run --frozen pytest -q
+      - name: shellcheck
+        id: shellcheck
+        # shellcheck is preinstalled on ubuntu-latest.
+        run: shellcheck deploy/*.sh scripts/*.sh
+      - name: Summarize failed steps
+        id: summary
+        if: always()
+        env:
+          STEPS: ${{ toJSON(steps) }}
+        run: |
+          failed="$(jq -r '[to_entries[] | select(.value.outcome == "failure") | .key] | join(", ")' <<<"$STEPS")"
+          echo "failed=$failed" >>"$GITHUB_OUTPUT"
+
+  image:
+    name: image, tests, grype
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      failed: ${{ steps.summary.outputs.failed }}
+      ref: ${{ steps.resolve-image.outputs.summary }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build image (not pushed)
+        id: build-image
+        if: inputs.image-tag == ''
+        run: docker build --pull=false -t bring-mcp:ci .
+      - name: Resolve published image to digest
+        id: resolve-image
+        if: inputs.image-tag != ''
+        env:
+          OWNER: ${{ github.repository_owner }}
+          TAG: ${{ inputs.image-tag }}
+        run: |
+          # Docker tag syntax: [A-Za-z0-9_][A-Za-z0-9_.-]{0,127}
+          if ! [[ "$TAG" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]]; then
+            echo "::error::invalid image tag: $TAG"
+            exit 1
+          fi
+          owner="$(printf '%s' "$OWNER" | tr '[:upper:]' '[:lower:]')"
+          image="ghcr.io/$owner/bring-mcp"
+          if ! out="$(docker buildx imagetools inspect "$image:$TAG" --format '{{.Manifest.Digest}}' 2>&1)"; then
+            if printf '%s' "$out" | grep -qiE 'not found|manifest unknown|name unknown'; then
+              echo "::error::no published image $image:$TAG"
+            elif printf '%s' "$out" | grep -qiE '403|denied|unauthorized'; then
+              echo "::error::published image $image:$TAG not accessible (package missing or not public)"
+            else
+              echo "::error::could not resolve $image:$TAG"
+            fi
+            printf '%s\n' "$out"
+            exit 1
+          fi
+          digest="$out"
+          if ! [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::unexpected digest for $image:$TAG: $digest"
+            exit 1
+          fi
+          echo "Tag: $image:$TAG"
+          echo "Digest: $image@$digest"
+          {
+            echo "ref=$image@$digest"
+            echo "summary=$image:$TAG -> $digest"
+          } >>"$GITHUB_OUTPUT"
+          {
+            echo "### Scanned published image"
+            echo ""
+            echo "- Tag: \`$image:$TAG\`"
+            echo "- Digest: \`$image@$digest\`"
+          } >>"$GITHUB_STEP_SUMMARY"
+      - name: Pull published image by digest
+        id: pull-image
+        if: inputs.image-tag != ''
+        env:
+          REF: ${{ steps.resolve-image.outputs.ref }}
+        run: docker pull "$REF"
+      # only-fixed: the Debian base image always carries high findings without a
+      # fix (unfixed or won't fix); the gate fails only on findings a rebuild with a
+      # newer base digest or a dependency bump can remove (FORK.md, 2026-12-12).
+      - name: Grype (OS and Python packages, high and above, fixable)
+        id: grype
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: ${{ steps.resolve-image.outputs.ref || 'bring-mcp:ci' }}
+          severity-cutoff: high
+          only-fixed: true
+          fail-build: true
+          output-format: table
+      - name: Test image
+        id: test-image
+        if: inputs.image-tag == ''
+        run: sh deploy/test-image.sh bring-mcp:ci
+      - name: Test deploy script (local registry)
+        id: test-deploy
+        if: inputs.image-tag == ''
+        run: sh deploy/test-deploy.sh
+      - name: Summarize failed steps
+        id: summary
+        if: always()
+        env:
+          STEPS: ${{ toJSON(steps) }}
+        run: |
+          failed="$(jq -r '[to_entries[] | select(.value.outcome == "failure") | .key] | join(", ")' <<<"$STEPS")"
+          echo "failed=$failed" >>"$GITHUB_OUTPUT"

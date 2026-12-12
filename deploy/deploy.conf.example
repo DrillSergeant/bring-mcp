@@ -1,0 +1,22 @@
+# Settings for deploy/bring-deploy.sh, copied to ~/bring/deploy.conf on the
+# server (another path via BRING_DEPLOY_CONF). Sourced by the script as POSIX
+# shell: plain assignments only. Placeholders in capitals; replace them.
+
+# Image repository without tag or digest (the script adds the tag).
+IMAGE=ghcr.io/OWNER/bring-mcp
+
+# Host port assigned by the hosting provider; the container listens on 8765
+# and is published on 127.0.0.1 only.
+WEBSITE_PORT=PORT
+
+# Seconds to wait for GET /health after the start before rolling back.
+HEALTH_TIMEOUT=60
+
+# Optional, defaults shown:
+# BRING_DIR=<directory of this file>     # holds env, pin, state, deploy.lock
+# ENV_FILE=$BRING_DIR/env                # docker --env-file format, chmod 600
+# PIN_FILE=$BRING_DIR/pin                # tag to hold on; absent: follow "deploy"
+# STATE_FILE=$BRING_DIR/state
+# LOCK_FILE=$BRING_DIR/deploy.lock
+# CONTAINER=bring-mcp
+# VOLUME=bring-mcp-data
