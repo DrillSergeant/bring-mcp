@@ -50,4 +50,4 @@ Upstream-Änderungen: `git fetch upstream && git merge upstream/main`.
 - [x] TLS ok, Connector in claude.ai verbunden, `FORWARDED_ALLOW_IPS=172.16.0.1`
       (Fälschung geprüft)
 - [x] Alle Werkzeuge im Web getestet, keine WAF-Treffer, WAF blockierend
-- [ ] 👉 Test auf dem Handy
+- [x] Test auf dem Handy (2026-12-12): ok. Einrichtung abgeschlossen
