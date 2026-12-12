@@ -41,6 +41,13 @@ Upstream-Änderungen: `git fetch upstream && git merge upstream/main`.
 - [x] Repo-Einstellungen Fork (2026-12-12): Issues, Dependabot alerts und security
       updates ein; Actions per API ein, Token nur lesend
 - [x] Workflows im Fork freigegeben (CI läuft auf PR)
-- [ ] 👉 Push, PR im Fork ([#1](https://github.com/DrillSergeant/bring-mcp/pull/1)), CI grün,
-      Merge durch Peter, erstes Release, Package auf public
-- [ ] Opsone einrichten, Connector in claude.ai, Test auf dem Handy
+- [x] PR [#1](https://github.com/DrillSergeant/bring-mcp/pull/1) gemergt (Merge-Commit),
+      erstes Release grün, `ghcr.io/drillsergeant/bring-mcp:deploy` ohne Anmeldung
+      abrufbar (geprüft 2026-12-12)
+- [x] Opsone (2026-12-12): Docker-Website, `.htaccess` mit IP-Filter (geprüft:
+      `/mcp` von aussen 403), WAF `DetectionOnly`, `~/bring/` mit Skript von `b8097f6`,
+      `env`, erster Lauf ok, Cron alle 5 min; Log-Treiber `syslog`
+- [x] TLS ok, Connector in claude.ai verbunden, `FORWARDED_ALLOW_IPS=172.16.0.1`
+      (Fälschung geprüft)
+- [x] Alle Werkzeuge im Web getestet, keine WAF-Treffer, WAF blockierend
+- [x] Test auf dem Handy (2026-12-12): ok. Einrichtung abgeschlossen

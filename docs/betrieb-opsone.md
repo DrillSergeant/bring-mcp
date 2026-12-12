@@ -91,14 +91,9 @@ DirectoryIndex disabled
 Die Sicherheits-Header der Beispiel-Datei stehen lassen. Liste der IP-Bereiche wie
 in [`deploy/apache/bring-mcp.conf`](../deploy/apache/bring-mcp.conf) halten.
 
-**Offen, beim Einrichten prüfen:**
-
-- Erlaubt Opsone `Require` in `.htaccess` (`AllowOverride AuthConfig`) und `<If>`?
-  Bei einem `500` mit "not allowed here" im Error-Log: Opsone-Support fragen, ob der
-  Filter in der vhost-Konfiguration gesetzt werden kann. Ohne Filter bleibt der
-  Schutz durch OAuth-Token und Passwort-Sperre; dann hier festhalten.
-- Sieht Apache die echte Client-IP (kein vorgeschalteter Proxy)? Sonst greift
-  `Require ip` nie.
+Geprüft 2026-12-12: Opsone erlaubt `Require` und `<If>` in `.htaccess`; Apache sieht
+die echte Client-IP (Anfragen von aussen auf `/mcp` ergeben `403`, andere Pfade
+gehen an den Container).
 
 Prüfen von aussen (eigener Rechner, nicht aus den Anthropic-Bereichen):
 
@@ -219,8 +214,11 @@ MCP-Anfragen blocken.
    rechts an, uvicorn nimmt den rechtesten nicht vertrauten Eintrag (beim Gateway
    geprüft: Apache setzt eine Stufe, 2026-12-04).
 
-Nie `*`: dann nimmt uvicorn den linkesten Eintrag, den der Client selbst setzt. Das
-Ergebnis (Adresse, Datum) hier festhalten.
+Nie `*`: dann nimmt uvicorn den linkesten Eintrag, den der Client selbst setzt.
+
+Ergebnis 2026-12-12: Apache kommt von `172.16.0.1` (Gateway des Docker-Netzes),
+also `FORWARDED_ALLOW_IPS=172.16.0.1`. Danach loggt der Server die echte IP, auch mit
+gefälschtem `X-Forwarded-For` (geprüft).
 
 ## 8. Cron
 
@@ -260,6 +258,9 @@ SecRuleEngine DetectionOnly
 waf-apply               # nach jeder Änderung, Ausgabe lesen
 ```
 
+`waf-apply` ist ein zsh-Alias für `sudo /usr/local/vzscripts/waf-apply`; in `sh`
+(z.B. `ssh host 'befehl'`) diesen Pfad direkt aufrufen.
+
 Dann alle Werkzeuge mit der Claude-App testen (Schritt 10) und Treffer auswerten:
 
 ```sh
@@ -283,6 +284,9 @@ Ausnahmen eng halten, nicht Regel 949110 abschalten, WAF nie ganz abschalten. Da
 `SecRuleEngine DetectionOnly` entfernen, `waf-apply`, Test wiederholen. Eingetragene
 Ausnahmen hier dokumentieren.
 
+Ergebnis 2026-12-12: Alle Werkzeuge (inkl. `fetch_recipe` mit URL), Login und OAuth
+lösten keine Regel aus; keine Ausnahmen nötig, WAF wieder blockierend (Opsone-Vorgabe).
+
 ## 10. Connector in claude.ai
 
 Einstellungen → Connectors → Custom Connector hinzufügen →
@@ -303,6 +307,8 @@ Das Skript setzt keine `--log-opt` (Optionen hängen vom Treiber ab). Einmalig p
 docker info -f '{{.LoggingDriver}}'
 cat ~/.config/docker/daemon.json 2>/dev/null   # log-opts von rootless Docker
 ```
+
+Geprüft 2026-12-12: `syslog`, also nichts zu tun.
 
 - `local`: rotiert selbst (Standard 5 × 20 MB). Nichts zu tun.
 - `journald`/`syslog`: Rotation durch das System. Nichts zu tun.
