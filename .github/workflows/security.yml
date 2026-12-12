@@ -1,0 +1,65 @@
+# Daily check of main without code changes. Runs the shared checks: the source
+# checks on main, and the image checks on the published image behind the tag
+# `deploy` (resolved to its digest, not a fresh build; a missing image fails the
+# run). Then reports the result as an issue (label security-scan). Only the
+# report job can write issues; the checks keep read-only access and no secrets.
+name: security
+
+on:
+  schedule:
+    - cron: "23 4 * * *"
+  workflow_dispatch:
+    inputs:
+      simulate:
+        description: Force a result to test reporting
+        type: choice
+        options:
+          - none
+          - finding
+          - build-failure
+        default: none
+      tag:
+        description: Published image tag to scan
+        type: string
+        default: deploy
+
+permissions: {}
+
+concurrency:
+  group: security
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/checks.yml
+    with:
+      simulate: ${{ inputs.simulate == 'none' && '' || inputs.simulate }}
+      # Scheduled runs have no inputs and scan `deploy`.
+      image-tag: ${{ inputs.tag || 'deploy' }}
+
+  report:
+    needs: checks
+    if: always() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - name: Report as issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RESULT: ${{ needs.checks.result }}
+          FAILED_PYTHON: ${{ needs.checks.outputs.failed-python }}
+          FAILED_IMAGE: ${{ needs.checks.outputs.failed-image }}
+          IMAGE_REF: ${{ needs.checks.outputs.image-ref }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHA: ${{ github.sha }}
+        run: scripts/report-security-scan.sh

@@ -1,29 +1,19 @@
-name: CI
+# Checks every pull request. Runs with read-only access and no secrets, also
+# for pull requests from Dependabot or forks. Pushes to main run release.yml,
+# which runs the same checks.
+name: ci
 
 on:
-  push:
   pull_request:
 
-permissions:
-  contents: read
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  test:
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        python: ["3.12", "3.13"]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: ${{ matrix.python }}
-      - run: pip install -e ".[dev]"
-      - run: ruff check .
-      - run: pytest -q
-
-  docker:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: docker build -t bring-mcp .
+  checks:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/checks.yml

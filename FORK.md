@@ -17,11 +17,12 @@ Upstream-Änderungen: `git fetch upstream && git merge upstream/main`.
 
 - [x] `uv.lock` (Hashes), Dockerfile mehrstufig mit `uv sync --frozen`, `.dockerignore`
 - [x] `src/bring_mcp/check_config.py` + Test (Konfig-Prüfung ohne Netz, für Deploy-Skript)
-- [ ] Workflows nach Gateway-Muster: `checks.yml` (ruff, pytest, shellcheck, Image bauen,
+- [x] Workflows nach Gateway-Muster: `checks.yml` (ruff, pytest, shellcheck, Image bauen,
       Grype, Image-/Deploy-Test), `ci.yml` (nur PR), `release.yml` (ersetzt PyPI-Release:
       ghcr `sha-<commit>` + `deploy`), `security.yml` + `scripts/report-security-scan.sh`;
       `dependabot.yml`: Ökosystem `uv` statt `pip`
-- [ ] `deploy/bring-deploy.sh` (aus `gateway-deploy.sh`: Port 8765, `/health`,
+- [ ] 👉 `deploy/bring-deploy.sh` (`checks.yml` ruft `deploy/test-image.sh bring-mcp:ci` und
+      `deploy/test-deploy.sh` schon auf und shellcheckt `deploy/*.sh`: vor dem Push nötig) (aus `gateway-deploy.sh`: Port 8765, `/health`,
       `python -m bring_mcp.check_config`, `--read-only --tmpfs /tmp --cap-drop ALL`,
       `-e LISTEN_HOST=0.0.0.0 -e ALLOW_NON_LOOPBACK_LISTEN=true`), `deploy.conf.example`,
       `test-deploy.sh`, `test-image.sh`
