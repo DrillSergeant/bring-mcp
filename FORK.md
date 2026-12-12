@@ -49,4 +49,5 @@ Upstream-Änderungen: `git fetch upstream && git merge upstream/main`.
       `env`, erster Lauf ok, Cron alle 5 min; Log-Treiber `syslog`
 - [x] TLS ok, Connector in claude.ai verbunden, `FORWARDED_ALLOW_IPS=172.16.0.1`
       (Fälschung geprüft)
-- [ ] 👉 Alle Werkzeuge testen (Web, Handy), WAF-Treffer auswerten, WAF scharf schalten
+- [x] Alle Werkzeuge im Web getestet, keine WAF-Treffer, WAF blockierend
+- [ ] 👉 Test auf dem Handy

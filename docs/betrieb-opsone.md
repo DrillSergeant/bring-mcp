@@ -284,6 +284,9 @@ Ausnahmen eng halten, nicht Regel 949110 abschalten, WAF nie ganz abschalten. Da
 `SecRuleEngine DetectionOnly` entfernen, `waf-apply`, Test wiederholen. Eingetragene
 Ausnahmen hier dokumentieren.
 
+Ergebnis 2026-12-12: Alle Werkzeuge (inkl. `fetch_recipe` mit URL), Login und OAuth
+lösten keine Regel aus; keine Ausnahmen nötig, WAF wieder blockierend (Opsone-Vorgabe).
+
 ## 10. Connector in claude.ai
 
 Einstellungen → Connectors → Custom Connector hinzufügen →
