@@ -12,6 +12,10 @@ Upstream-Änderungen: `git fetch upstream && git merge upstream/main`.
   nie gegen Upstream), kein OpenSpec
 - Upstream-Code geprüft (v0.1.1): einsetzbar; einzige Lücke: keine gesperrten
   transitiven Abhängigkeiten → `uv.lock`
+- Grype mit `only-fixed: true`: `python:3.15-slim` (Debian) hat immer Lücken high
+  ohne Fix (perl, glibc, gcc-Laufzeit, ncurses, sqlite, util-linux); das Gate
+  schlägt nur bei behebbaren an (Rebuild mit neuem Digest bzw. Abhängigkeit
+  aktualisieren). Kein Distroless, weil es kein Python 3.15 liefert
 
 ## Fortschritt (Branch `opsone-deploy`)
 
@@ -36,6 +40,7 @@ Upstream-Änderungen: `git fetch upstream && git merge upstream/main`.
 - [x] AGENTS.md: Abschnitt zum Fork (oben, Upstream-Abschnitte unverändert)
 - [x] Repo-Einstellungen Fork (2026-12-12): Issues, Dependabot alerts und security
       updates ein; Actions per API ein, Token nur lesend
-- [ ] 👉 Peter: im Tab Actions des Forks Workflows freigeben (Fork-Hinweis, nur per Web)
-- [ ] Push, PR im Fork, erstes Release, Package auf public
+- [x] Workflows im Fork freigegeben (CI läuft auf PR)
+- [ ] 👉 Push, PR im Fork ([#1](https://github.com/DrillSergeant/bring-mcp/pull/1)), CI grün,
+      Merge durch Peter, erstes Release, Package auf public
 - [ ] Opsone einrichten, Connector in claude.ai, Test auf dem Handy

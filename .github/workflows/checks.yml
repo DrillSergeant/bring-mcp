@@ -151,12 +151,16 @@ jobs:
         env:
           REF: ${{ steps.resolve-image.outputs.ref }}
         run: docker pull "$REF"
-      - name: Grype (OS and Python packages, high and above)
+      # only-fixed: the Debian base image always carries high findings without a
+      # fix (unfixed or won't fix); the gate fails only on findings a rebuild with a
+      # newer base digest or a dependency bump can remove (FORK.md, 2026-12-12).
+      - name: Grype (OS and Python packages, high and above, fixable)
         id: grype
         uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         with:
           image: ${{ steps.resolve-image.outputs.ref || 'bring-mcp:ci' }}
           severity-cutoff: high
+          only-fixed: true
           fail-build: true
           output-format: table
       - name: Test image
