@@ -33,7 +33,7 @@ Upstream-Änderungen: `git fetch upstream && git merge upstream/main`.
       (Skript setzt keine `--log-opt`, da treiberabhängig). Beim Einrichten offen:
       `Require`/`<If>` in `.htaccess` erlaubt?, Adresse für `FORWARDED_ALLOW_IPS`,
       Log-Treiber, WAF-Ausnahmen → Ergebnisse in der Anleitung nachtragen
-- [ ] 👉 AGENTS.md: Abschnitt zum Fork
-- [ ] Repo-Einstellungen Fork: Actions, Issues, Dependabot-Alerts einschalten
+- [x] AGENTS.md: Abschnitt zum Fork (oben, Upstream-Abschnitte unverändert)
+- [ ] 👉 Repo-Einstellungen Fork: Actions, Issues, Dependabot-Alerts einschalten
 - [ ] Push, PR im Fork, erstes Release, Package auf public
 - [ ] Opsone einrichten, Connector in claude.ai, Test auf dem Handy
