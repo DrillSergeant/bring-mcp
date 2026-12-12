@@ -21,15 +21,16 @@ Upstream-Änderungen: `git fetch upstream && git merge upstream/main`.
       Grype, Image-/Deploy-Test), `ci.yml` (nur PR), `release.yml` (ersetzt PyPI-Release:
       ghcr `sha-<commit>` + `deploy`), `security.yml` + `scripts/report-security-scan.sh`;
       `dependabot.yml`: Ökosystem `uv` statt `pip`
-- [ ] 👉 `deploy/bring-deploy.sh` (`checks.yml` ruft `deploy/test-image.sh bring-mcp:ci` und
-      `deploy/test-deploy.sh` schon auf und shellcheckt `deploy/*.sh`: vor dem Push nötig) (aus `gateway-deploy.sh`: Port 8765, `/health`,
+- [x] `deploy/bring-deploy.sh` (aus `gateway-deploy.sh`: Port 8765, `/health`,
       `python -m bring_mcp.check_config`, `--read-only --tmpfs /tmp --cap-drop ALL`,
-      `-e LISTEN_HOST=0.0.0.0 -e ALLOW_NON_LOOPBACK_LISTEN=true`), `deploy.conf.example`,
-      `test-deploy.sh`, `test-image.sh`
-- [ ] `docs/betrieb-opsone.md`: Website, DNS, `.htaccess` mit IP-Filter für `/mcp`
+      no-new-privileges, `LISTEN_HOST`/`PORT`/`ALLOW_NON_LOOPBACK_LISTEN` fest gesetzt),
+      `deploy.conf.example` (`~/bring/deploy.conf`), `test-deploy.sh`, `test-image.sh`;
+      beide Tests lokal grün (Docker Desktop via `docker:cli`), shellcheck sauber
+- [ ] 👉 `docs/betrieb-opsone.md`: Website, DNS, `.htaccess` mit IP-Filter für `/mcp`
       (`<If>` + `Require ip`, prüfen ob Opsone das erlaubt), env-Datei,
       `FORWARDED_ALLOW_IPS` auf dem Server ermitteln (rootless Docker), WAF erst
-      `DetectionOnly`, Cron
+      `DetectionOnly`, Cron; Log-Rotation: `docker info -f '{{.LoggingDriver}}'` prüfen
+      (Skript setzt keine `--log-opt`, da treiberabhängig)
 - [ ] AGENTS.md: Abschnitt zum Fork
 - [ ] Repo-Einstellungen Fork: Actions, Issues, Dependabot-Alerts einschalten
 - [ ] Push, PR im Fork, erstes Release, Package auf public
