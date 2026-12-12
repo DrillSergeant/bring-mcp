@@ -41,6 +41,7 @@ Upstream-Änderungen: `git fetch upstream && git merge upstream/main`.
 - [x] Repo-Einstellungen Fork (2026-12-12): Issues, Dependabot alerts und security
       updates ein; Actions per API ein, Token nur lesend
 - [x] Workflows im Fork freigegeben (CI läuft auf PR)
-- [ ] 👉 Push, PR im Fork ([#1](https://github.com/DrillSergeant/bring-mcp/pull/1)), CI grün,
-      Merge durch Peter, erstes Release, Package auf public
-- [ ] Opsone einrichten, Connector in claude.ai, Test auf dem Handy
+- [x] PR [#1](https://github.com/DrillSergeant/bring-mcp/pull/1) gemergt (Merge-Commit),
+      erstes Release grün, `ghcr.io/drillsergeant/bring-mcp:deploy` ohne Anmeldung
+      abrufbar (geprüft 2026-12-12)
+- [ ] 👉 Opsone einrichten nach `docs/betrieb-opsone.md`, Connector in claude.ai, Test auf dem Handy
